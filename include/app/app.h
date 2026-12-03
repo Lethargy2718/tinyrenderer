@@ -10,6 +10,7 @@
 #include "gameobject.h"
 #include "shaders/flat.h"
 #include "shaders/gouraud.h"
+#include "shaders/toon.h"
 
 typedef struct {
     // SDL
@@ -37,6 +38,7 @@ typedef struct {
     FlatShader flat_shader;
     FlatShader flat_shader_random;
     GouraudShader gouraud_shader;
+    ToonShader toon_shader;
 
     // Application state
     int running;

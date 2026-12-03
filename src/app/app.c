@@ -144,9 +144,10 @@ static int init_scene(App *app)
     app->flat_shader = flat_shader(COLOR_RED);
     app->flat_shader_random = flat_shader_random();
     app->gouraud_shader = gouraud_shader((Vec3){0,1,0}, COLOR_GREEN);
+    app->toon_shader = toon_shader((Vec3){0,-1,1}, COLOR_WHITE, 5);
 
     // GameObjects
-    GameObject *a = app_add_object(app, diablo, &app->gouraud_shader.base);
+    GameObject *a = app_add_object(app, diablo, &app->toon_shader.base);
 
     return 1;
 }
