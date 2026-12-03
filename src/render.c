@@ -1,7 +1,7 @@
 #include <math.h>
 
 #include "vec.h"
-#include "tgaimage.h"
+#include "framebuffer.h"
 #include "model.h"
 #include "line.h"
 #include "triangle.h"
@@ -20,16 +20,15 @@ static Vec3 project(const Mat4 *mvp, const Camera *cam, Vec3 v) {
 
 // fetches the i-th face's three vertices, already in framebuffer space
 static Triangle get_face_screen_triangle(const Model *model, int face, const Mat4 *mvp, const Camera *cam) {
-    int base = face * 3;
     Triangle t = {
-        project(mvp, cam, model_vrt(model, base, 0)),
-        project(mvp, cam, model_vrt(model, base, 1)),
-        project(mvp, cam, model_vrt(model, base, 2)),
+        project(mvp, cam, model_vrt(model, face, 0)),
+        project(mvp, cam, model_vrt(model, face, 1)),
+        project(mvp, cam, model_vrt(model, face, 2)),
     };
     return t;
 }
 
-void draw_wireframe(const Model *model, TGAImage *fb, const Camera *cam, Mat4 model_matrix, TGAColor c) {
+void draw_wireframe(const Model *model, Framebuffer *fb, const Camera *cam, Mat4 model_matrix, uint32_t c) {
     Mat4 mat = mat4_mul(cam->proj_view, model_matrix);
 
     for (int f = 0; f < model->nfaces; f++) {
@@ -40,19 +39,19 @@ void draw_wireframe(const Model *model, TGAImage *fb, const Camera *cam, Mat4 mo
     }
 }
 
-void draw_vertices(const Model *model, TGAImage *framebuffer, const TGAColor vertex_color, const Camera *cam, Mat4 model_matrix) {
+void draw_vertices(const Model *model, Framebuffer *fb, uint32_t vertex_color, const Camera *cam, Mat4 model_matrix) {
     Mat4 mat = mat4_mul(cam->proj_view, model_matrix);
 
     for (int i = 0; i < model->nverts; i++) {
         Vec3 v = project(&mat, cam, model->verts[i]);
-        tga_set(framebuffer, (int)v.x, (int)v.y, vertex_color);
+        fb_set(fb, (int)v.x, (int)v.y, vertex_color);
     }
 }
 
-// Radial gradient: color2 at the center, color1 at the corners.
-void draw_gradient_background(TGAImage *framebuffer, TGAColor color1, TGAColor color2) {
-    const int w = framebuffer->w;
-    const int h = framebuffer->h;
+// Radial gradient
+void draw_gradient_background(Framebuffer *fb, Vec3 outer, Vec3 center) {
+    const int w = fb->w;
+    const int h = fb->h;
     if (w <= 0 || h <= 0) return;
 
     const float cx = w * 0.5f;
@@ -66,16 +65,13 @@ void draw_gradient_background(TGAImage *framebuffer, TGAColor color1, TGAColor c
             float t  = sqrtf(sqrtf(dx * dx + dy * dy) / max_dist);
             if (t > 1.0f) t = 1.0f;
 
-            uint8_t c[3];
-            for (int i = 0; i < 3; i++)
-                c[i] = (uint8_t)(color1.bgra[i] * t + color2.bgra[i] * (1.0f - t) + 0.5f);
-
-            tga_set(framebuffer, x, y, tga_color(c[0], c[1], c[2], 255, TGA_RGB));
+            Vec3 c = vec3_add(vec3_scale(outer, t), vec3_scale(center, 1.0f - t));
+            fb_put(fb, x, y, fb_pack(c));
         }
     }
 }
 
-void draw_model(const Model *model, Mat4 model_matrix, const Camera *cam, Shader *shader, TGAImage *fb, ZBuffer *zb) {
+void draw_model(const Model *model, Mat4 model_matrix, const Camera *cam, Shader *shader, Framebuffer *fb, ZBuffer *zb) {
     DrawCtx ctx = {
         .mvp          = mat4_mul(cam->proj_view, model_matrix),
         .model_matrix = model_matrix,

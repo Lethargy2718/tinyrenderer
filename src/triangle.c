@@ -1,16 +1,16 @@
 #include <math.h>
-#include <stdio.h>
 
 #include "triangle.h"
 #include "vec.h"
-#include "tgaimage.h"
 #include "mat.h"
+#include "framebuffer.h"
 
 #define MIN3(a, b, c) ((a) < (b) ? ((a) < (c) ? (a) : (c)) : ((b) < (c) ? (b) : (c)))
 #define MAX3(a, b, c) ((a) > (b) ? ((a) > (c) ? (a) : (c)) : ((b) > (c) ? (b) : (c)))
 
 // Rasterizes a clip-space triangle (post perspective matrix) through the AABB method
-void rasterize(const Vec4 clip[3], const Shader *shader, const Mat4 *viewport, ZBuffer *zb, TGAImage *img) {
+void rasterize(const Vec4 clip[3], const Shader *shader, const Mat4 *viewport, ZBuffer *zb, Framebuffer *fb) {
+
     // clip space -> screen space
     Vec3 s[3];
     for (int i = 0; i < 3; i++) {
@@ -38,25 +38,27 @@ void rasterize(const Vec4 clip[3], const Shader *shader, const Mat4 *viewport, Z
 
     if (minX < 0) minX = 0;
     if (minY < 0) minY = 0;
-    if (maxX > img->w - 1) maxX = img->w - 1;
-    if (maxY > img->h - 1) maxY = img->h - 1;
+    if (maxX > fb->w - 1) maxX = fb->w - 1;
+    if (maxY > fb->h - 1) maxY = fb->h - 1;
+
+    const Vec3 dbar = mat3_mul_vec3(invT, (Vec3){ 1.0f, 0.0f, 0.0f });
 
     #pragma omp parallel for if((maxY - minY) > 256)
     for (int y = minY; y <= maxY; y++) {
-        for (int x = minX; x <= maxX; x++) {
-            Vec3 bar = mat3_mul_vec3(invT, (Vec3){ x + 0.5f, y + 0.5f, 1.0f });
+        Vec3 bar = mat3_mul_vec3(invT, (Vec3){ minX + 0.5f, y + 0.5f, 1.0f });
 
+        for (int x = minX; x <= maxX; x++, bar.x += dbar.x, bar.y += dbar.y, bar.z += dbar.z) {
             if (bar.x < 0 || bar.y < 0 || bar.z < 0) continue;   // outside triangle
 
             float z = bar.x * s[0].z + bar.y * s[1].z + bar.z * s[2].z;
 
             if (!zbuffer_test(zb, x, y, z)) continue;            // behind something: skip before the shader runs
 
-            TGAColor clr;
-            if (shader->fragment(shader, bar, &clr)) continue;   // discarded by shader
+            Vec3 rgb;
+            if (shader->fragment(shader, bar, &rgb)) continue;   // discarded by shader
 
             zbuffer_write(zb, x, y, z);                          // update depth
-            tga_set(img, x, y, clr);
+            fb_put(fb, x, y, fb_pack(rgb));
         }
     }
 }

@@ -1,6 +1,8 @@
 #pragma once
 
-#include "tgaimage.h"
+#include <stdint.h>
+#include "framebuffer.h"
 #include "vec.h"
 
-void draw_line(Vec3 v1, Vec3 v2, TGAImage *framebuffer, TGAColor color);
+// Bresenham line in framebuffer pixels (y-up). Clipped per pixel.
+void draw_line(Vec3 v1, Vec3 v2, Framebuffer *fb, uint32_t color);

@@ -2,13 +2,10 @@
 
 #include <stdlib.h>
 
-#include "vec.h"
-#include "tgaimage.h"
-
-void draw_line(Vec3 v1, Vec3 v2, TGAImage *framebuffer, TGAColor color)
+void draw_line(Vec3 v1, Vec3 v2, Framebuffer *fb, uint32_t color)
 {
-    int ax = v1.x, ay = v1.y;
-    int bx = v2.x, by = v2.y;
+    int ax = (int)v1.x, ay = (int)v1.y;
+    int bx = (int)v2.x, by = (int)v2.y;
 
     int dx = abs(bx - ax);
     int sx = (ax < bx) ? 1 : -1;
@@ -20,7 +17,7 @@ void draw_line(Vec3 v1, Vec3 v2, TGAImage *framebuffer, TGAColor color)
 
     while (1)
     {
-        tga_set(framebuffer, ax, ay, color);
+        fb_set(fb, ax, ay, color);
 
         if (ax == bx && ay == by)
             break;

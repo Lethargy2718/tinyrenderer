@@ -3,8 +3,8 @@
 
 typedef struct {
     Shader   base;
-    TGAColor color;
+    Vec3     color;
 } FlatShader;
 
-FlatShader flat_shader(TGAColor color);
+FlatShader flat_shader(Vec3 color);
 FlatShader flat_shader_random(void);

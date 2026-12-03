@@ -1,7 +1,6 @@
 #pragma once
 #include <stdbool.h>
 #include "vec.h"
-#include "tgaimage.h"
 #include "transform.h"
 
 typedef struct { Vec3 pos; Vec3 normal; Vec2 uv; } Vertex;
@@ -16,5 +15,5 @@ struct Shader {
     Vec4 (*vertex)(Shader *self, const DrawCtx *ctx, Vertex v);
 
     // true = discard, false = keep (color written to *out)
-    bool (*fragment)(const Shader *self, Vec3 bar, TGAColor *out);
+    bool (*fragment)(const Shader *self, Vec3 bar, Vec3 *rgb);
 };

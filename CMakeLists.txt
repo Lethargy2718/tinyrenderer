@@ -1,4 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
+
 project(tinyrenderer_c C)
 
 set(CMAKE_C_STANDARD 11)
@@ -10,8 +11,15 @@ if(NOT CMAKE_BUILD_TYPE)
 endif()
 
 find_package(OpenMP REQUIRED)
+find_package(SDL2 REQUIRED)
 
-add_compile_options(-Wall -Wextra -Wno-unused-variable -Wno-unused-parameter)
+add_compile_options(
+    -Wall
+    -Wextra
+    -Wno-unused-variable
+    -Wno-unused-parameter
+)
+
 set(CMAKE_C_FLAGS_RELEASE "-O3 -march=native -DNDEBUG")
 
 if(CMAKE_BUILD_TYPE STREQUAL "Debug")
@@ -20,8 +28,15 @@ if(CMAKE_BUILD_TYPE STREQUAL "Debug")
 endif()
 
 add_executable(tinyrenderer
+    # Entry point
     src/main.c
-    src/tgaimage.c
+
+    # Application
+    src/app/app.c
+    src/app/config.c
+
+    # Core
+    src/framebuffer.c
     src/model.c
     src/render.c
     src/line.c
@@ -29,10 +44,16 @@ add_executable(tinyrenderer
     src/color.c
     src/zbuffer.c
     src/vertex.c
+    src/gameobject.c
+
+    # Shaders
     src/shaders/flat.c
 )
 
-set_source_files_properties(src/main.c PROPERTIES COMPILE_OPTIONS "-Wno-unused-variable")
-
 target_include_directories(tinyrenderer PRIVATE include)
-target_link_libraries(tinyrenderer PRIVATE m OpenMP::OpenMP_C)
+
+target_link_libraries(tinyrenderer PRIVATE
+    m
+    OpenMP::OpenMP_C
+    SDL2::SDL2
+)

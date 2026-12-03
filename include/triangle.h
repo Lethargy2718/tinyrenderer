@@ -1,6 +1,6 @@
 #pragma once
 
-#include "tgaimage.h"
+#include "framebuffer.h"
 #include "vec.h"
 #include "mat.h"
 #include "zbuffer.h"
@@ -13,4 +13,4 @@ typedef struct {
     Vec3 v2;
 } Triangle;
 
-void rasterize(const Vec4 clip[3], const Shader *shader, const Mat4 *viewport, ZBuffer *zb, TGAImage *img);
+void rasterize(const Vec4 clip[3], const Shader *shader, const Mat4 *viewport, ZBuffer *zb, Framebuffer *img);

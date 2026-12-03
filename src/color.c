@@ -1,8 +1,12 @@
 #include <stdlib.h>
 #include <time.h>
 
-#include "tgaimage.h"
+#include "color.h"
 
-TGAColor random_color(void) {
-    return tga_color(rand() % 256, rand() % 256, rand() % 256, 255, TGA_RGB);
+Vec3 random_color(void) {
+    return (Vec3){
+        rand() / (float)RAND_MAX,
+        rand() / (float)RAND_MAX,
+        rand() / (float)RAND_MAX,
+    };
 }
