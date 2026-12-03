@@ -2,7 +2,10 @@
 
 #include "tgaimage.h"
 #include "vec.h"
+#include "mat.h"
 #include "zbuffer.h"
+
+#include "shader.h"
 
 typedef struct {
     Vec3 v0;
@@ -10,24 +13,4 @@ typedef struct {
     Vec3 v2;
 } Triangle;
 
-typedef struct {
-     float a;
-     float b;
-     float c;
-} Bary;
-
-typedef int (*TriangleInside)(const Bary *w, const float factor);
-
-typedef struct {
-    TGAImage *img;
-    ZBuffer *zbuffer;
-    TGAColor c;
-    Triangle t;
-    TriangleInside inside;
-    float inside_factor;
-} TriangleRasterData;
-
-void draw_triangle_aabb(const TriangleRasterData *raster_data);
-
-int inside_default(const Bary *w, const float factor);
-int inside_hollow(const Bary *w, const float factor);
+void rasterize(const Vec4 clip[3], const Shader *shader, const Mat4 *viewport, ZBuffer *zb, TGAImage *img);

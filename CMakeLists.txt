@@ -28,6 +28,8 @@ add_executable(tinyrenderer
     src/triangle.c
     src/color.c
     src/zbuffer.c
+    src/vertex.c
+    src/shaders/flat.c
 )
 
 set_source_files_properties(src/main.c PROPERTIES COMPILE_OPTIONS "-Wno-unused-variable")

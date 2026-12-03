@@ -22,9 +22,9 @@ static Vec3 project(const Mat4 *mvp, const Camera *cam, Vec3 v) {
 static Triangle get_face_screen_triangle(const Model *model, int face, const Mat4 *mvp, const Camera *cam) {
     int base = face * 3;
     Triangle t = {
-        project(mvp, cam, model->verts[model->faces_vrt[base]]),
-        project(mvp, cam, model->verts[model->faces_vrt[base + 1]]),
-        project(mvp, cam, model->verts[model->faces_vrt[base + 2]]),
+        project(mvp, cam, model_vrt(model, base, 0)),
+        project(mvp, cam, model_vrt(model, base, 1)),
+        project(mvp, cam, model_vrt(model, base, 2)),
     };
     return t;
 }
@@ -54,22 +54,6 @@ void draw_vertices(const Model *model, TGAImage *framebuffer, const TGAColor ver
     }
 }
 
-void draw_filled(const Model *model, TGAImage *fb, ZBuffer *zb, const Camera *cam, Mat4 model_matrix, TriangleInside inside, float inside_factor) {
-    Mat4 mat = mat4_mul(cam->proj_view, model_matrix);
-
-    for (int f = 0; f < model->nfaces; f++) {
-        const TriangleRasterData data = {
-            .img           = fb,
-            .zbuffer       = zb,
-            .c             = random_color(),
-            .t = get_face_screen_triangle(model, f, &mat, cam),
-            .inside        = inside,
-            .inside_factor = inside_factor,
-        };
-        draw_triangle_aabb(&data);
-    }
-}
-
 void draw_gradient_background(TGAImage *framebuffer, TGAColor color1, TGAColor color2) {
     int cx = framebuffer->w / 2;
     int cy = framebuffer->h / 2;
@@ -91,5 +75,23 @@ void draw_gradient_background(TGAImage *framebuffer, TGAColor color1, TGAColor c
             
             tga_set(framebuffer, x, y, final_color);
         }
+    }
+}
+
+void draw_model(const Model *model, Mat4 model_matrix, const Camera *cam, Shader *shader, TGAImage *fb, ZBuffer *zb) {
+    DrawCtx ctx = { .mvp = mat4_mul(cam->proj_view, model_matrix) };
+
+    for (int f = 0; f < model->nfaces; f++) {
+        Vertex tri[3];
+        for (int i = 0; i < 3; i++)
+            tri[i] = (Vertex){ .pos = model_vrt(model, f, i) };
+
+        if (shader->face) shader->face(shader, &ctx, f, tri);
+
+        Vec4 clip[3];
+        for (int i = 0; i < 3; i++)
+            clip[i] = shader->vertex(shader, &ctx, tri[i]);
+
+        rasterize(clip, shader, &(cam->viewport), zb, fb);
     }
 }

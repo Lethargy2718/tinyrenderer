@@ -1,4 +1,3 @@
-#include <math.h>
 #include <stdlib.h>
 #include <time.h>
 
@@ -7,6 +6,8 @@
 #include "render.h"
 #include "triangle.h"
 #include "transform.h"
+#include "color.h"
+#include "shaders/flat.h"
 
 #define OBJ_PATH "../assets/models/diablo3_pose.obj"    // TODO: argv
 #define IMG_PATH "framebuffer.tga"                      // TODO: argv
@@ -17,8 +18,8 @@ int main(void)
     srand((unsigned)time(NULL));
 
     // Screen size
-    const int width = 800;
-    const int height = 800;
+    const int width = 1000;
+    const int height = 1000;
 
     // Colors
     const TGAColor white  = tga_color(255, 255, 255, 255, TGA_RGB);
@@ -48,7 +49,7 @@ int main(void)
     }
 
     // Camera
-    const Vec3 eye    = { 0, 0, 1 };
+    const Vec3 eye    = { 0, 0, 1.5 };
     const Vec3 center = { 0, 0, 0 };
     const Vec3 up     = { 0, 1, 0 };
     const double focal = 1.0;
@@ -71,9 +72,10 @@ int main(void)
     draw_gradient_background(&framebuffer, black, red);
     draw_gradient_background(&zimg, g1, g2);
 
-    draw_filled(&model, &framebuffer, &zbuffer, &cam, transform_matrix(&a), inside_default, 1.0f);
-    draw_filled(&model, &framebuffer, &zbuffer, &cam, transform_matrix(&b), inside_default, 1.0f);
-    // draw_wireframe(&model, &framebuffer, &cam, transform_matrix(&a), red);
+    FlatShader flat = flat_shader_random();
+
+    draw_model(&model, transform_matrix(&a), &cam, &flat.base, &framebuffer, &zbuffer);
+    draw_model(&model, transform_matrix(&b), &cam, &flat.base, &framebuffer, &zbuffer);
     
     zbuffer_to_image(&zbuffer, &zimg);
 

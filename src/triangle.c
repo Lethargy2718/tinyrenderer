@@ -9,38 +9,32 @@
 #define MIN3(a, b, c) ((a) < (b) ? ((a) < (c) ? (a) : (c)) : ((b) < (c) ? (b) : (c)))
 #define MAX3(a, b, c) ((a) > (b) ? ((a) > (c) ? (a) : (c)) : ((b) > (c) ? (b) : (c)))
 
-int inside_default(const Bary *w, const float factor) {
-    return w->a >= 0.0f && w->b >= 0.0f && w->c >= 0.0f;
-}
-
-int inside_hollow(const Bary *w, const float factor) {
-    return w->a >= 0.0f && w->b >= 0.0f && w->c >= 0.0f && !(w->a >= factor && w->b >= factor && w->c >= factor);
-}
-
-void draw_triangle_aabb(const TriangleRasterData *rd) {
-    TGAImage *img = rd->img;
-    ZBuffer *zb = rd->zbuffer;
-    TriangleInside inside = rd->inside;
-    float inside_factor = rd->inside_factor;
-    Triangle t = rd->t;
+// Rasterizes a clip-space triangle (post perspective matrix) through the AABB method
+void rasterize(const Vec4 clip[3], const Shader *shader, const Mat4 *viewport, ZBuffer *zb, TGAImage *img) {
+    // clip space -> screen space
+    Vec3 s[3];
+    for (int i = 0; i < 3; i++) {
+        Vec3 ndc = vec4_to_vec3_persp(clip[i]);                                  // divide by w
+        s[i] = vec4_to_vec3(mat4_mul_vec4(*viewport, vec3_to_vec4(ndc, 1.0f)));  // viewport (pixel coordinates)
+    }
 
     Mat3 ABC = {{
-        { t.v0.x, t.v0.y, 1.0f },
-        { t.v1.x, t.v1.y, 1.0f },
-        { t.v2.x, t.v2.y, 1.0f },
+        { s[0].x, s[0].y, 1.0f },
+        { s[1].x, s[1].y, 1.0f },
+        { s[2].x, s[2].y, 1.0f },
     }};
 
-    if (mat3_det(ABC) < 1.0f) return;   // backface + sub-pixel
+    if (mat3_det(ABC) < 1.0f) return;   // backface or sub-pixel
 
     Mat3 inv;
     if (!mat3_inverse(ABC, &inv)) return;
     Mat3 invT = mat3_transpose(inv);    // once per triangle
 
     // NOTE: uses macros to potentially become branchless instructions
-    int minX = (int)floorf(MIN3(t.v0.x, t.v1.x, t.v2.x));
-    int maxX = (int)ceilf (MAX3(t.v0.x, t.v1.x, t.v2.x));
-    int minY = (int)floorf(MIN3(t.v0.y, t.v1.y, t.v2.y));
-    int maxY = (int)ceilf (MAX3(t.v0.y, t.v1.y, t.v2.y));
+    int minX = (int)floorf(MIN3(s[0].x, s[1].x, s[2].x));
+    int maxX = (int)ceilf (MAX3(s[0].x, s[1].x, s[2].x));
+    int minY = (int)floorf(MIN3(s[0].y, s[1].y, s[2].y));
+    int maxY = (int)ceilf (MAX3(s[0].y, s[1].y, s[2].y));
 
     if (minX < 0) minX = 0;
     if (minY < 0) minY = 0;
@@ -50,16 +44,18 @@ void draw_triangle_aabb(const TriangleRasterData *rd) {
     #pragma omp parallel for if((maxY - minY) > 256)
     for (int y = minY; y <= maxY; y++) {
         for (int x = minX; x <= maxX; x++) {
-            Vec3 bc = mat3_mul_vec3(invT, (Vec3){ x + 0.5f, y + 0.5f, 1.0f });
-            Bary w = { bc.x, bc.y, bc.z };
+            Vec3 bar = mat3_mul_vec3(invT, (Vec3){ x + 0.5f, y + 0.5f, 1.0f });
 
-            if (inside(&w, inside_factor) != 1) continue;
+            if (bar.x < 0 || bar.y < 0 || bar.z < 0) continue;   // outside triangle
 
-            float z = w.a * t.v0.z + w.b * t.v1.z + w.c * t.v2.z;
-            if (!zbuffer_test(zb, x, y, z)) continue;
+            float z = bar.x * s[0].z + bar.y * s[1].z + bar.z * s[2].z;
 
-            TGAColor clr = tga_color(255 * w.a * w.a, 255 * w.b * w.b, 255 * w.c * w.c, 255, TGA_RGB);
-            // TGAColor clr = tga_color(0, 0, 255, 255, TGA_RGB);
+            if (!zbuffer_test(zb, x, y, z)) continue;            // behind something: skip before the shader runs
+
+            TGAColor clr;
+            if (shader->fragment(shader, bar, &clr)) continue;   // discarded by shader
+
+            zbuffer_write(zb, x, y, z);                          // update depth
             tga_set(img, x, y, clr);
         }
     }

@@ -13,11 +13,13 @@ void zbuffer_free(ZBuffer *zb);
 void zbuffer_to_image(const ZBuffer *zb, TGAImage *out);
 void zbuffer_clear(ZBuffer *zb);
 
-// returns true if the fragment is closer and updates the buffer
-static inline bool zbuffer_test(ZBuffer *zb, int x, int y, float z) {
-    float *d = &zb->data[y * zb->w + x];
-    if (z > *d) { *d = z; return true; }
-    return false;
+// returns true if incoming z is closer than what's stored and updates the buffer
+static inline bool zbuffer_test(const ZBuffer *zb, int x, int y, float z) {
+    return z > zb->data[y * zb->w + x];
 }
 
+// stores z as the new depth
+static inline void zbuffer_write(ZBuffer *zb, int x, int y, float z) {
+    zb->data[y * zb->w + x] = z;
+}
 
