@@ -9,6 +9,11 @@
 #define MAX_MODELS      32
 #define MAX_GAMEOBJECTS 1024
 
+#define CAM_MOVE_SPEED   3.0     // units per second
+#define CAM_FAST_MULT    3.0     // while holding shift
+#define CAM_MOUSE_SENS   0.003   // radians per pixel
+#define CAM_PITCH_LIMIT  DEG2RAD(89)
+
 static Model *app_load_model(App *app, const char *path)
 {
     if (app->model_count >= MAX_MODELS)
@@ -120,7 +125,6 @@ static int init_scene(App *app)
     app->camera = camera_make(
         cfg->camera.eye,
         cfg->camera.center,
-        cfg->camera.up,
         cfg->width,
         cfg->height,
         cfg->camera.fov
@@ -181,22 +185,50 @@ static void handle_events(App *app)
 
     while (SDL_PollEvent(&event)) {
 
-        if (event.type == SDL_QUIT) {
-            app->running = 0;
-            continue;
-        }
+        switch (event.type) {
 
-        if (event.type != SDL_KEYDOWN || event.key.repeat)
-            continue;
-
-        switch (event.key.keysym.sym) {
-
-            case SDLK_ESCAPE:
+            case SDL_QUIT:
                 app->running = 0;
                 break;
 
-            case SDLK_SPACE:
-                app->paused = !app->paused;
+            case SDL_KEYDOWN:
+                if (event.key.repeat)
+                    break;
+
+                if (event.key.keysym.sym == SDLK_ESCAPE)
+                    app->running = 0;
+                else if (event.key.keysym.sym == SDLK_SPACE)
+                    app->paused = !app->paused;
+                break;
+
+            case SDL_MOUSEBUTTONDOWN:
+                if (event.button.button == SDL_BUTTON_RIGHT) {
+                    SDL_SetRelativeMouseMode(SDL_TRUE);
+                    app->skip_mouse = 1;
+                    app->mouse_dx = 0.0;
+                    app->mouse_dy = 0.0;
+                }
+                break;
+
+            case SDL_MOUSEBUTTONUP:
+                if (event.button.button == SDL_BUTTON_RIGHT) {
+                    SDL_SetRelativeMouseMode(SDL_FALSE);
+                    app->mouse_dx = 0.0;
+                    app->mouse_dy = 0.0;
+                }
+                break;
+
+            case SDL_MOUSEMOTION:
+                if (!SDL_GetRelativeMouseMode())
+                    break;                  // only look while RMB capture is active
+
+                if (app->skip_mouse) {
+                    app->skip_mouse = 0;    // swallow the first event
+                    break;
+                }
+
+                app->mouse_dx += event.motion.xrel;
+                app->mouse_dy += event.motion.yrel;
                 break;
 
             default:
@@ -205,9 +237,51 @@ static void handle_events(App *app)
     }
 }
 
+static void update_camera(App *app, double dt)
+{
+    Camera    *cam = &app->camera;
+    Transform *t   = &cam->transform;
+
+    t->rotation.y += app->mouse_dx * CAM_MOUSE_SENS;
+    t->rotation.x += app->mouse_dy * CAM_MOUSE_SENS;
+    app->mouse_dx = 0.0;
+    app->mouse_dy = 0.0;
+
+    if (t->rotation.x >  CAM_PITCH_LIMIT) t->rotation.x =  CAM_PITCH_LIMIT;
+    if (t->rotation.x < -CAM_PITCH_LIMIT) t->rotation.x = -CAM_PITCH_LIMIT;
+
+    // Move
+    const Uint8 *keys = SDL_GetKeyboardState(NULL);
+
+    Vec3 fwd   = transform_forward(t);
+    Vec3 right = transform_right(t);
+    Vec3 up    = {0, 1, 0};
+    Vec3 dir   = {0, 0, 0};
+
+    if (keys[SDL_SCANCODE_W]) dir = vec3_add(dir, fwd);
+    if (keys[SDL_SCANCODE_S]) dir = vec3_sub(dir, fwd);
+    if (keys[SDL_SCANCODE_D]) dir = vec3_add(dir, right);
+    if (keys[SDL_SCANCODE_A]) dir = vec3_sub(dir, right);
+    if (keys[SDL_SCANCODE_E]) dir = vec3_add(dir, up);
+    if (keys[SDL_SCANCODE_Q]) dir = vec3_sub(dir, up);
+
+    double len2 = dir.x * dir.x + dir.y * dir.y + dir.z * dir.z;
+
+    if (len2 > 1e-12) {
+        double speed = CAM_MOVE_SPEED;
+        if (keys[SDL_SCANCODE_LSHIFT]) speed *= CAM_FAST_MULT;
+
+        dir = vec3_normalize(dir);   // diagonals aren't faster
+        t->position = vec3_add(t->position, vec3_scale(dir, speed * dt));
+    }
+
+    camera_update(cam);
+}
+
 static void update(App *app, double dt)
 {
     app->total_time += dt;
+    update_camera(app, dt);
 }
 
 static void render(App *app)

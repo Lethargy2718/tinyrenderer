@@ -25,6 +25,8 @@ typedef struct {
 
     // Camera
     Camera camera;
+    double mouse_dx, mouse_dy;  // accumulated mouse motion this frame (while RMB held)
+    int skip_mouse;             // ignore the first motion event after entering relative mode to prevent sudden large jumps
 
     // Models
     Model **models;

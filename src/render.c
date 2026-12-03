@@ -10,6 +10,8 @@
 #include "zbuffer.h"
 #include "transform.h"
 
+#define NEAR_W 0.05f   // minimum distance in front of the camera
+
 // object space -> screen space (x,y in pixels, z = NDC depth)
 static Vec3 project(const Mat4 *mvp, const Camera *cam, Vec3 v) {
     Vec4 clip = mat4_mul_vec4(*mvp, vec3_to_vec4(v, 1.0f));                // model + view + perspective
@@ -90,6 +92,10 @@ void draw_model(const Model *model, Mat4 model_matrix, const Camera *cam, Shader
         Vec4 clip[3];
         for (int i = 0; i < 3; i++)
             clip[i] = shader->vertex(shader, &ctx, tri[i]);
+
+        // Skip triangles that reach behind (or too close to) the camera
+        if (clip[0].w < NEAR_W || clip[1].w < NEAR_W || clip[2].w < NEAR_W)
+            continue;
 
         rasterize(clip, shader, &cam->viewport, zb, fb);
     }

@@ -153,14 +153,39 @@ static inline Mat4 viewport(const int x, const int y, const int w, const int h) 
 /* Camera */
 
 typedef struct {
-    Mat4 proj_view;   // Perspective * View (world -> clip)
-    Mat4 viewport;    // NDC -> pixels
+    Transform transform;
+    double focal;           // 1/tan(fov/2)
+    Mat4 proj_view;         // Perspective * View (world -> clip) (rebuilt by camera_update)
+    Mat4 viewport;          // NDC -> pixels
 } Camera;
 
-// focal: 1/tan(fov/2), 1.0 = 90 degree FOV, bigger = more zoomed in
-static inline Camera camera_make(Vec3 eye, Vec3 center, Vec3 up, int w, int h, double focal) {
+// Rebuild proj_view from the transform
+// View = inverse of the camera's world matrix = R^T * translate(-position)
+static inline void camera_update(Camera *cam) {
+    Mat4 r = transform_rotation(&cam->transform);
+
+    Mat4 RT = {{
+        {r.m[0][0], r.m[1][0], r.m[2][0], 0},
+        {r.m[0][1], r.m[1][1], r.m[2][1], 0},
+        {r.m[0][2], r.m[1][2], r.m[2][2], 0},
+        {0,         0,         0,         1}
+    }};
+
+    Mat4 view = mat4_mul(RT, translate(vec3_neg(cam->transform.position)));
+    cam->proj_view = mat4_mul(perspective(cam->focal), view);
+}
+
+static inline Camera camera_make(Vec3 eye, Vec3 center, int w, int h, double focal) {
     Camera cam;
-    cam.proj_view = mat4_mul(perspective(focal), look_at(eye, center, up));
-    cam.viewport  = viewport(0, 0, w, h);
+    Vec3 f = vec3_normalize(vec3_sub(center, eye));   // desired forward
+
+    cam.transform = transform_identity();
+    cam.transform.position   = eye;
+    cam.transform.rotation.x = asin(f.y);             // pitch
+    cam.transform.rotation.y = atan2(-f.x, -f.z);     // yaw
+    cam.focal    = focal;
+    cam.viewport = viewport(0, 0, w, h);
+
+    camera_update(&cam);
     return cam;
 }
