@@ -29,11 +29,6 @@ static Triangle get_face_screen_triangle(const Model *model, int face, const Mat
     return t;
 }
 
-// TODO: move to some math lib or check if one already exists
-static inline float distance(int x1, int y1, int x2, int y2) {
-    return sqrt((y2 - y1) * (y2 - y1) + (x2 - x1) * (x2 - x1));
-}
-
 void draw_wireframe(const Model *model, TGAImage *fb, const Camera *cam, Mat4 model_matrix, TGAColor c) {
     Mat4 mat = mat4_mul(cam->proj_view, model_matrix);
 
@@ -54,26 +49,28 @@ void draw_vertices(const Model *model, TGAImage *framebuffer, const TGAColor ver
     }
 }
 
+// Radial gradient: color2 at the center, color1 at the corners.
 void draw_gradient_background(TGAImage *framebuffer, TGAColor color1, TGAColor color2) {
-    int cx = framebuffer->w / 2;
-    int cy = framebuffer->h / 2;
+    const int w = framebuffer->w;
+    const int h = framebuffer->h;
+    if (w <= 0 || h <= 0) return;
 
-    int mx = distance(0, 0, cx, cy);
-    
-    for (int x = 0; x <= framebuffer->w; x++) {
-        for (int y = 0; y <= framebuffer->h; y++) {            
-            float dist = distance(cx, cy, x, y);
-            float part = sqrt(dist / mx);
+    const float cx = w * 0.5f;
+    const float cy = h * 0.5f;
+    const float max_dist = sqrtf(cx * cx + cy * cy);
 
-            TGAColor final_color = tga_color(
-                color1.bgra[0] * part + color2.bgra[0] * (1 - part),
-                color1.bgra[1] * part + color2.bgra[1] * (1 - part),
-                color1.bgra[2] * part + color2.bgra[2] * (1 - part),
-                255,
-                TGA_RGB
-            );
-            
-            tga_set(framebuffer, x, y, final_color);
+    for (int y = 0; y < h; y++) {
+        for (int x = 0; x < w; x++) {
+            float dx = (x + 0.5f) - cx;
+            float dy = (y + 0.5f) - cy;
+            float t  = sqrtf(sqrtf(dx * dx + dy * dy) / max_dist);
+            if (t > 1.0f) t = 1.0f;
+
+            uint8_t c[3];
+            for (int i = 0; i < 3; i++)
+                c[i] = (uint8_t)(color1.bgra[i] * t + color2.bgra[i] * (1.0f - t) + 0.5f);
+
+            tga_set(framebuffer, x, y, tga_color(c[0], c[1], c[2], 255, TGA_RGB));
         }
     }
 }
