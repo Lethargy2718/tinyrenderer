@@ -14,6 +14,8 @@
 #define CAM_MOUSE_SENS   0.003   // radians per pixel
 #define CAM_PITCH_LIMIT  DEG2RAD(89)
 
+#define PI 3.14159265358979323846
+
 static Model *app_load_model(App *app, const char *path)
 {
     if (app->model_count >= MAX_MODELS)
@@ -43,6 +45,18 @@ static GameObject *app_add_object(App *app, Model *model, Shader *shader) {
         return NULL;
 
     app->obj_count++;
+
+    return obj;
+}
+
+static GameObject *spawn(App *app, Model *model, Shader *shader, Vec3 pos, double yaw, double scale) {
+    GameObject *obj = app_add_object(app, model, shader);
+    if (!obj)
+        return NULL;
+
+    obj->transform.position   = pos;
+    obj->transform.rotation.y = yaw;
+    obj->transform.scale      = (Vec3){ scale, scale, scale };
 
     return obj;
 }
@@ -150,8 +164,32 @@ static int init_scene(App *app)
     app->gouraud_shader = gouraud_shader((Vec3){0,1,0}, COLOR_GREEN);
     app->toon_shader = toon_shader((Vec3){0,-1,1}, COLOR_WHITE, 5);
 
-    // GameObjects
-    GameObject *a = app_add_object(app, diablo, &app->toon_shader.base);
+    // Scene
+    Shader *toon = &app->toon_shader.base;
+    Shader *ring_shaders[] = {
+        &app->flat_shader.base,
+        &app->gouraud_shader.base,
+        &app->flat_shader_random.base,
+    };
+    const int n_shaders = sizeof(ring_shaders) / sizeof(ring_shaders[0]);
+
+    // Centerpiece
+    spawn(app, diablo, toon, (Vec3){0, 0, 0}, 0.0, 1.3);
+
+    // Ring of 6 around it, all turned toward the center
+    const int    ring_count  = 6;
+    const double ring_radius = 3.5;
+
+    for (int i = 0; i < ring_count; i++) {
+        double a = 2.0 * PI * i / ring_count;
+        Vec3 pos = { ring_radius * sin(a), 0, ring_radius * cos(a) };
+
+        spawn(app, diablo, ring_shaders[i % n_shaders], pos, a + PI, 0.8);
+    }
+
+    // Two small ones floating above
+    spawn(app, diablo, toon, (Vec3){-1.5, 2.5, 0}, PI / 4, 0.4);
+    spawn(app, diablo, toon, (Vec3){ 1.5, 2.5, 0}, -PI / 4, 0.4);
 
     return 1;
 }

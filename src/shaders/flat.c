@@ -1,9 +1,12 @@
+#include <stdlib.h>
+
 #include "shaders/flat.h"
 #include "vertex.h"
 #include "color.h"
 
 static void flat_face(Shader *base, const DrawCtx *ctx, int face, const Vertex tri[3]) {
-    (void)ctx; (void)face; (void)tri;
+    (void)ctx; (void)tri;
+    srand(face);
     ((FlatShader *)base)->color = random_color();
 }
 
