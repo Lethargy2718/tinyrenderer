@@ -4,104 +4,201 @@
 
 #include "model.h"
 
-#define LINE_SIZE 512
+#define LINE_SIZE      1024
+#define MAX_FACE_VERTS 32
 
-// gets vertex count in an obj file
-static int get_model_data_count(Model *model, const char *path) {
-    FILE *fp = fopen(path, "r");
-    if (fp == NULL) {
-        fprintf(stderr, "couldn't open file\n");
-        return 1;
-    }
+typedef struct { int v, t, n; } Corner;   // raw OBJ indices (1-based, 0 = absent)
 
-    char line[LINE_SIZE];
+// Parses one face corner: "v", "v/vt", "v//vn" or "v/vt/vn".
+static int parse_corner(const char *s, Corner *c, int *used) {
+    int n = 0;
+    *c = (Corner){0, 0, 0};
 
-    while (fgets(line, sizeof(line), fp) != NULL) {
-        char first_token[16];
-        sscanf(line, "%15s", first_token);
-        if (strcmp(first_token, "v") == 0) model->nverts++;
-        else if (strcmp(first_token, "f") == 0) model->nfaces++;
-    }
+    if (sscanf(s, " %d/%d/%d%n", &c->v, &c->t, &c->n, &n) == 3) {}
+    else if (n = 0, *c = (Corner){0,0,0}, sscanf(s, " %d//%d%n", &c->v, &c->n, &n) == 2) {}
+    else if (n = 0, *c = (Corner){0,0,0}, sscanf(s, " %d/%d%n",  &c->v, &c->t, &n) == 2) {}
+    else if (n = 0, *c = (Corner){0,0,0}, sscanf(s, " %d%n",     &c->v, &n) == 1) {}
+    else return 0;
 
-    fclose(fp);
-    return 0;
-}
-
-int model_load(Model *model, const char *path) {
-    if (!model || !path) {
-        fprintf(stderr, "NULL arguments in model_load\n");
-        return 1;
-    }
-
-    // default init
-    model->verts = NULL;
-    model->faces_vrt = NULL;
-    model->nverts = 0;
-    model->nfaces = 0;
-
-    if (get_model_data_count(model, path) == 1) {
-        return 1;
-    }
-
-    model->verts = malloc(sizeof(Vec3) * model->nverts);
-    
-    if (model->verts == NULL) {
-        fprintf(stderr, "Failed to allocate vertex array\n");
-        goto err;
-    }
-
-    model->faces_vrt = malloc(sizeof(int) * model->nfaces * 3);
-
-    if (model->faces_vrt == NULL) {
-        fprintf(stderr, "Failed to allocate face array\n");
-        goto err;
-    }
-
-    int next_vertex_idx = 0;
-    int next_face_idx = 0;
-
-    FILE *fp = fopen(path, "r");
-    if (fp == NULL) {
-        fprintf(stderr, "Couldn't open .obj file\n");
-        goto err;
-    }
-
-    char line[LINE_SIZE];
-
-    while (fgets(line, sizeof(line), fp) != NULL) {
-        char first_token[16];
-        sscanf(line, "%15s", first_token);
-
-        if (strcmp(first_token, "v") == 0) {
-            float x, y, z;
-            sscanf(line, "v %f %f %f", &x, &y, &z);
-            model->verts[next_vertex_idx++] = (Vec3){x, y ,z};
-        }
-        else if (strcmp(first_token, "f") == 0) {
-            int v0, v1, v2;
-            sscanf(line, "f %d/%*d/%*d %d/%*d/%*d %d/%*d/%*d", &v0, &v1, &v2);
-            v0--; v1--; v2--;
-            model->faces_vrt[next_face_idx++] = v0;
-            model->faces_vrt[next_face_idx++] = v1;
-            model->faces_vrt[next_face_idx++] = v2;
-        }
-    }
-
-    fclose(fp);
-    return 0;
-
-err:
-    model_free(model);
+    *used = n;
     return 1;
 }
 
-void model_free(Model *model) {
-    if (!model) return;
+// Parses the corners of an "f" line. Returns the corner count, or -1 on error.
+static int parse_face(const char *line, Corner out[MAX_FACE_VERTS]) {
+    const char *p = line + 2; // skip "f "
+    int count = 0, used;
 
-    free(model->verts);
-    free(model->faces_vrt);
-    model->verts = NULL;
-    model->faces_vrt = NULL;
-    model->nverts = 0;
-    model->nfaces = 0;
+    while (parse_corner(p, &out[count], &used)) {
+        p += used;
+        if (++count == MAX_FACE_VERTS) return -1;
+    }
+    return count >= 3 ? count : -1;
+}
+
+// OBJ index (1-based, negative = relative to the end) -> 0-based, or -1 if absent.
+static int resolve(int idx, int count_so_far) {
+    if (idx > 0) return idx - 1;
+    if (idx < 0) return count_so_far + idx;
+    return -1;
+}
+
+static int starts_with(const char *line, const char *prefix) {
+    return strncmp(line, prefix, strlen(prefix)) == 0;
+}
+
+// Pass 1: count everything so we can allocate exactly once.
+static int count_data(Model *m, const char *path) {
+    FILE *fp = fopen(path, "r");
+    if (!fp) {
+        fprintf(stderr, "model: couldn't open '%s'\n", path);
+        return 1;
+    }
+
+    char line[LINE_SIZE];
+    Corner tmp[MAX_FACE_VERTS];
+    int lineno = 0;
+
+    while (fgets(line, sizeof line, fp)) {
+        lineno++;
+        if      (starts_with(line, "v "))  m->nverts++;
+        else if (starts_with(line, "vn ")) m->nnorms++;
+        else if (starts_with(line, "vt ")) m->nuvs++;
+        else if (starts_with(line, "f ")) {
+            int n = parse_face(line, tmp);
+            if (n < 0) {
+                fprintf(stderr, "model: bad face at line %d\n", lineno);
+                fclose(fp);
+                return 1;
+            }
+            m->nfaces += n - 2;   // fan triangulation
+        }
+    }
+
+    fclose(fp);
+    return 0;
+}
+
+static int alloc_arrays(Model *m) {
+    if (m->nverts <= 0 || m->nfaces <= 0) {
+        fprintf(stderr, "model: file has no vertices or faces\n");
+        return 1;
+    }
+
+    m->verts     = malloc(sizeof(Vec3) * m->nverts);
+    m->faces_vrt = malloc(sizeof(int) * m->nfaces * 3);
+    if (!m->verts || !m->faces_vrt) goto oom;
+
+    if (m->nnorms > 0) {
+        m->norms     = malloc(sizeof(Vec3) * m->nnorms);
+        m->faces_nrm = malloc(sizeof(int) * m->nfaces * 3);
+        if (!m->norms || !m->faces_nrm) goto oom;
+    }
+    if (m->nuvs > 0) {
+        m->uvs      = malloc(sizeof(Vec2) * m->nuvs);
+        m->faces_uv = malloc(sizeof(int) * m->nfaces * 3);
+        if (!m->uvs || !m->faces_uv) goto oom;
+    }
+    return 0;
+
+oom:
+    fprintf(stderr, "model: out of memory\n");
+    return 1;
+}
+
+// Pass 2: fill the arrays.
+static int fill_data(Model *m, const char *path) {
+    FILE *fp = fopen(path, "r");
+    if (!fp) {
+        fprintf(stderr, "model: couldn't reopen '%s'\n", path);
+        return 1;
+    }
+
+    char line[LINE_SIZE];
+    Corner corners[MAX_FACE_VERTS];
+    int lineno = 0;
+    int nv = 0, nn = 0, nt = 0, tri = 0;
+
+    while (fgets(line, sizeof line, fp)) {
+        lineno++;
+
+        if (starts_with(line, "v ")) {
+            Vec3 v;
+            if (sscanf(line + 2, "%f %f %f", &v.x, &v.y, &v.z) != 3) goto bad;
+            m->verts[nv++] = v;
+        }
+        else if (starts_with(line, "vn ")) {
+            Vec3 n;
+            if (sscanf(line + 3, "%f %f %f", &n.x, &n.y, &n.z) != 3) goto bad;
+            m->norms[nn++] = n;
+        }
+        else if (starts_with(line, "vt ")) {
+            Vec2 t;
+            if (sscanf(line + 3, "%f %f", &t.x, &t.y) != 2) goto bad;
+            m->uvs[nt++] = t;
+        }
+        else if (starts_with(line, "f ")) {
+            int n = parse_face(line, corners);
+            if (n < 0) goto bad;
+
+            // resolve + validate every corner once
+            int vi[MAX_FACE_VERTS], ni[MAX_FACE_VERTS], ti[MAX_FACE_VERTS];
+            for (int i = 0; i < n; i++) {
+                vi[i] = resolve(corners[i].v, nv);
+                ni[i] = resolve(corners[i].n, nn);
+                ti[i] = resolve(corners[i].t, nt);
+
+                if (vi[i] < 0 || vi[i] >= nv) goto bad;
+                if (corners[i].n != 0 && (ni[i] < 0 || ni[i] >= nn)) goto bad;
+                if (corners[i].t != 0 && (ti[i] < 0 || ti[i] >= nt)) goto bad;
+            }
+
+            // fan: (0, i, i+1)
+            for (int i = 1; i + 1 < n; i++) {
+                const int c[3] = { 0, i, i + 1 };
+                for (int k = 0; k < 3; k++) {
+                    int slot = tri * 3 + k;
+                    m->faces_vrt[slot] = vi[c[k]];
+                    if (m->faces_nrm) m->faces_nrm[slot] = ni[c[k]];
+                    if (m->faces_uv)  m->faces_uv[slot]  = ti[c[k]];
+                }
+                tri++;
+            }
+        }
+    }
+
+    fclose(fp);
+    return 0;
+
+bad:
+    fprintf(stderr, "model: malformed line %d in '%s'\n", lineno, path);
+    fclose(fp);
+    return 1;
+}
+
+int model_load(Model *m, const char *path) {
+    if (!m || !path) {
+        fprintf(stderr, "model: NULL argument in model_load\n");
+        return 1;
+    }
+
+    *m = (Model){0};
+
+    if (count_data(m, path) || alloc_arrays(m) || fill_data(m, path)) {
+        model_free(m);
+        return 1;
+    }
+    return 0;
+}
+
+void model_free(Model *m) {
+    if (!m) return;
+
+    free(m->verts);
+    free(m->norms);
+    free(m->uvs);
+    free(m->faces_vrt);
+    free(m->faces_nrm);
+    free(m->faces_uv);
+    *m = (Model){0};
 }
