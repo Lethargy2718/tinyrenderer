@@ -43,7 +43,7 @@ void rasterize(const Vec4 clip[3], const Shader *shader, const Mat4 *viewport, Z
 
     const Vec3 dbar = mat3_mul_vec3(invT, (Vec3){ 1.0f, 0.0f, 0.0f });
 
-    #pragma omp parallel for if((maxY - minY) > 256)
+    #pragma omp parallel for if((maxY - minY) > 1024)
     for (int y = minY; y <= maxY; y++) {
         Vec3 bar = mat3_mul_vec3(invT, (Vec3){ minX + 0.5f, y + 0.5f, 1.0f });
 
