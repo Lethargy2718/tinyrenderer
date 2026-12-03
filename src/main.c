@@ -57,7 +57,7 @@ int main(void)
 
     // Model
     Model model = {0};
-    model_load(&model, OBJ_PATH);
+    if (model_load(&model, OBJ_PATH)) return 1;
 
     Transform a = transform_identity();
     a.position = (Vec3){-0.4, 0, 0};

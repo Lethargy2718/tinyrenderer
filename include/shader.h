@@ -4,8 +4,8 @@
 #include "tgaimage.h"
 #include "transform.h"
 
-typedef struct { Vec3 pos; } Vertex;   // (later: normal, uv)
-typedef struct { Mat4 mvp; } DrawCtx;  // per-draw data (later: normal matrix, light, eye)
+typedef struct { Vec3 pos; Vec3 normal; Vec2 uv; } Vertex;
+typedef struct { Mat4 mvp; Mat4 model_matrix; } DrawCtx;
 
 typedef struct Shader Shader;
 struct Shader {

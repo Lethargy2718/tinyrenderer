@@ -76,12 +76,18 @@ void draw_gradient_background(TGAImage *framebuffer, TGAColor color1, TGAColor c
 }
 
 void draw_model(const Model *model, Mat4 model_matrix, const Camera *cam, Shader *shader, TGAImage *fb, ZBuffer *zb) {
-    DrawCtx ctx = { .mvp = mat4_mul(cam->proj_view, model_matrix) };
+    DrawCtx ctx = {
+        .mvp          = mat4_mul(cam->proj_view, model_matrix),
+        .model_matrix = model_matrix,
+    };
 
     for (int f = 0; f < model->nfaces; f++) {
         Vertex tri[3];
-        for (int i = 0; i < 3; i++)
-            tri[i] = (Vertex){ .pos = model_vrt(model, f, i) };
+        for (int i = 0; i < 3; i++) {
+            tri[i].pos    = model_vrt(model, f, i);
+            tri[i].normal = model->norms ? model_nrm(model, f, i) : (Vec3){0, 0, 0};
+            tri[i].uv     = model->uvs   ? model_uv(model, f, i)  : (Vec2){0, 0};
+        }
 
         if (shader->face) shader->face(shader, &ctx, f, tri);
 
@@ -89,6 +95,6 @@ void draw_model(const Model *model, Mat4 model_matrix, const Camera *cam, Shader
         for (int i = 0; i < 3; i++)
             clip[i] = shader->vertex(shader, &ctx, tri[i]);
 
-        rasterize(clip, shader, &(cam->viewport), zb, fb);
+        rasterize(clip, shader, &cam->viewport, zb, fb);
     }
 }
