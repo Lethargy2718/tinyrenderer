@@ -11,6 +11,7 @@
 #include "shaders/flat.h"
 #include "shaders/gouraud.h"
 #include "shaders/toon.h"
+#include "shaders/phong.h"
 
 typedef struct {
     // SDL
@@ -41,6 +42,7 @@ typedef struct {
     FlatShader flat_shader_random;
     GouraudShader gouraud_shader;
     ToonShader toon_shader;
+    PhongShader phong_shader;
 
     // Application state
     int running;

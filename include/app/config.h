@@ -23,6 +23,7 @@ typedef struct {
     Vec3 background_top;
     Vec3 background_bottom;
     Vec3 model_color;
+    Vec3 light_dir;
 } RenderConfig;
 
 // Application configuration

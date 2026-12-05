@@ -50,6 +50,7 @@ add_executable(tinyrenderer
     src/shaders/flat.c
     src/shaders/gouraud.c
     src/shaders/toon.c
+    src/shaders/phong.c
 )
 
 target_include_directories(tinyrenderer PRIVATE include)

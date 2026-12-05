@@ -161,20 +161,23 @@ static int init_scene(App *app)
     // Shaders
     app->flat_shader = flat_shader(COLOR_RED);
     app->flat_shader_random = flat_shader_random();
-    app->gouraud_shader = gouraud_shader((Vec3){0,1,0}, COLOR_GREEN);
-    app->toon_shader = toon_shader((Vec3){0,-1,1}, COLOR_WHITE, 5);
+    app->gouraud_shader = gouraud_shader(cfg->render.light_dir, COLOR_GREEN);
+    app->toon_shader = toon_shader(cfg->render.light_dir, COLOR_WHITE, 5);
+    app->phong_shader = phong_shader(cfg->render.light_dir, COLOR_RED, 0.2f, 10.0f, 0.05f, 32.0f); 
 
     // Scene
     Shader *toon = &app->toon_shader.base;
+    Shader *phong = &app->phong_shader.base;
     Shader *ring_shaders[] = {
         &app->flat_shader.base,
         &app->gouraud_shader.base,
         &app->flat_shader_random.base,
+        &app->phong_shader.base
     };
     const int n_shaders = sizeof(ring_shaders) / sizeof(ring_shaders[0]);
 
     // Centerpiece
-    spawn(app, diablo, toon, (Vec3){0, 0, 0}, 0.0, 1.3);
+    spawn(app, diablo, phong, (Vec3){0, 0, 0}, 0.0, 1.3);
 
     // Ring of 6 around it, all turned toward the center
     const int    ring_count  = 6;

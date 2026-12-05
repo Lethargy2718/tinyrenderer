@@ -20,7 +20,8 @@ AppConfig app_default_config(void)
                 30.0 / 255.0,
                 30.0 / 255.0
             },
-            .model_color = {1, 1, 1}
+            .model_color = {1, 1, 1},
+            .light_dir = {0, 1, 0}
         }
     };
 }

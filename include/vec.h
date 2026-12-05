@@ -69,6 +69,10 @@ static inline Vec2 vec2_rotate_around(Vec2 a, Vec2 pivot, float angle) {
     return vec2_add(pivot, vec2_rotate(vec2_sub(a, pivot), angle));
 }
 
+static inline Vec2 vec2_reflect(Vec2 l, Vec2 n) {
+    return vec2_sub(vec2_scale(n, 2.0f * vec2_dot(l, n)), l);
+}
+
 // Vec3
 
 static inline Vec3 vec3_add(Vec3 a, Vec3 b) {
@@ -141,6 +145,10 @@ static inline Vec3 vec3_rotate_axis(Vec3 a, Vec3 axis, float angle) {
     return vec3_add(vec3_add(term1, term2), term3);
 }
 
+static inline Vec3 vec3_reflect(Vec3 l, Vec3 n) {
+    return vec3_sub(vec3_scale(n, 2.0f * vec3_dot(l, n)), l);
+}
+
 // Vec4
 
 static inline Vec4 vec4_add(Vec4 a, Vec4 b) {
@@ -211,4 +219,8 @@ static inline Vec4 vec4_rotate_z(Vec4 a, float angle) {
 
 static inline Vec4 vec4_rotate_axis(Vec4 a, Vec3 axis, float angle) {
     return vec3_to_vec4(vec3_rotate_axis(vec4_to_vec3(a), axis, angle), a.w);
+}
+
+static inline Vec4 vec4_reflect(Vec4 l, Vec4 n) {
+    return vec4_sub(vec4_scale(n, 2.0f * vec4_dot(l, n)), l);
 }

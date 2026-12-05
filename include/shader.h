@@ -4,7 +4,7 @@
 #include "transform.h"
 
 typedef struct { Vec3 pos; Vec3 normal; Vec2 uv; } Vertex;
-typedef struct { Mat4 mvp; Mat4 model_matrix; } DrawCtx;
+typedef struct { Mat4 mvp; Mat4 model_matrix; const Camera *cam; } DrawCtx;
 
 typedef struct Shader Shader;
 struct Shader {

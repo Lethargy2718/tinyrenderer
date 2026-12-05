@@ -9,6 +9,7 @@
 #include "render.h"
 #include "zbuffer.h"
 #include "transform.h"
+#include "mat.h"
 
 #define NEAR_W 0.05f   // minimum distance in front of the camera
 
@@ -77,6 +78,7 @@ void draw_model(const Model *model, Mat4 model_matrix, const Camera *cam, Shader
     DrawCtx ctx = {
         .mvp          = mat4_mul(cam->proj_view, model_matrix),
         .model_matrix = model_matrix,
+        .cam          = cam
     };
 
     for (int f = 0; f < model->nfaces; f++) {
@@ -87,8 +89,25 @@ void draw_model(const Model *model, Mat4 model_matrix, const Camera *cam, Shader
             tri[i].uv     = model->uvs   ? model_uv(model, f, i)  : (Vec2){0, 0};
         }
 
-        if (shader->face) shader->face(shader, &ctx, f, tri);
+        // Face
+        if (shader->face) {
+            Vertex world_tri[3];
 
+            for (int i = 0; i < 3; i++) {
+                world_tri[i] = tri[i];
+
+                Vec4 p = mat4_mul_vec4(
+                    ctx.model_matrix,
+                    vec3_to_vec4(tri[i].pos, 1.0f)
+                );
+
+                world_tri[i].pos = vec4_to_vec3(p);
+            }
+
+            shader->face(shader, &ctx, f, world_tri);
+        }
+
+        // Vertex
         Vec4 clip[3];
         for (int i = 0; i < 3; i++)
             clip[i] = shader->vertex(shader, &ctx, tri[i]);
@@ -97,6 +116,7 @@ void draw_model(const Model *model, Mat4 model_matrix, const Camera *cam, Shader
         if (clip[0].w < NEAR_W || clip[1].w < NEAR_W || clip[2].w < NEAR_W)
             continue;
 
+        // Rasterization + Fragment
         rasterize(clip, shader, &cam->viewport, zb, fb);
     }
 }
