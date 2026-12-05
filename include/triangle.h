@@ -13,4 +13,4 @@ typedef struct {
     Vec3 v2;
 } Triangle;
 
-void rasterize(const Vec4 clip[3], const Shader *shader, const Mat4 *viewport, ZBuffer *zb, Framebuffer *img);
+void rasterize(const VertexOut v[3], const DrawCtx *ctx, const Shader *shader, ZBuffer *zb, Framebuffer *fb);

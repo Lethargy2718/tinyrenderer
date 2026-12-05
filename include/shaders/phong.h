@@ -5,7 +5,6 @@ typedef struct {
     Shader      base;
     Vec3        light_dir;      // world space, pointing toward the light
     Vec3        color;
-    Vec3        cur_face_color;
     float       shininess;
     float       diffuse_coeff;
     float       specular_coeff;

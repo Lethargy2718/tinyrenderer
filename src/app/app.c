@@ -163,7 +163,7 @@ static int init_scene(App *app)
     app->flat_shader_random = flat_shader_random();
     app->gouraud_shader = gouraud_shader(cfg->render.light_dir, COLOR_GREEN);
     app->toon_shader = toon_shader(cfg->render.light_dir, COLOR_WHITE, 5);
-    app->phong_shader = phong_shader(cfg->render.light_dir, COLOR_RED, 0.2f, 10.0f, 0.05f, 32.0f); 
+    app->phong_shader = phong_shader(cfg->render.light_dir, COLOR_WHITE, 1.0f, 10.0f, 0.05f, 64.0f); 
 
     // Scene
     Shader *toon = &app->toon_shader.base;

@@ -9,13 +9,17 @@
 #define MAX3(a, b, c) ((a) > (b) ? ((a) > (c) ? (a) : (c)) : ((b) > (c) ? (b) : (c)))
 
 // Rasterizes a clip-space triangle (post perspective matrix) through the AABB method
-void rasterize(const Vec4 clip[3], const Shader *shader, const Mat4 *viewport, ZBuffer *zb, Framebuffer *fb) {
+void rasterize(const VertexOut v[3], const DrawCtx *ctx, const Shader *shader, ZBuffer *zb, Framebuffer *fb) {
 
     // clip space -> screen space
-    Vec3 s[3];
+    Vec3    s[3];
+    float   inv_w[3];
+    Varying vary[3];
     for (int i = 0; i < 3; i++) {
-        Vec3 ndc = vec4_to_vec3_persp(clip[i]);                                  // divide by w
-        s[i] = vec4_to_vec3(mat4_mul_vec4(*viewport, vec3_to_vec4(ndc, 1.0f)));  // viewport (pixel coordinates)
+        Vec3 ndc = vec4_to_vec3_persp(v[i].clip);                                           // divide by w
+        s[i] = vec4_to_vec3(mat4_mul_vec4(ctx->cam->viewport, vec3_to_vec4(ndc, 1.0f)));    // viewport (pixel coordinates)
+        inv_w[i] = 1.0f / v[i].clip.w;
+        vary[i]  = v[i].vary;
     }
 
     Mat3 ABC = {{
@@ -43,6 +47,8 @@ void rasterize(const Vec4 clip[3], const Shader *shader, const Mat4 *viewport, Z
 
     const Vec3 dbar = mat3_mul_vec3(invT, (Vec3){ 1.0f, 0.0f, 0.0f });
 
+    const InterpMode interp = shader->interp;
+
     #pragma omp parallel for if((maxY - minY) > 1024)
     for (int y = minY; y <= maxY; y++) {
         Vec3 bar = mat3_mul_vec3(invT, (Vec3){ minX + 0.5f, y + 0.5f, 1.0f });
@@ -54,8 +60,27 @@ void rasterize(const Vec4 clip[3], const Shader *shader, const Mat4 *viewport, Z
 
             if (!zbuffer_test(zb, x, y, z)) continue;            // behind something: skip before the shader runs
 
+
+            Varying in;
+            switch (interp) {
+                case INTERP_SMOOTH:
+                default: {
+                    // perspective-correct weights for the varyings
+                    Vec3 pc = { bar.x * inv_w[0], bar.y * inv_w[1], bar.z * inv_w[2] };
+                    pc = vec3_scale(pc, 1.0f / (pc.x + pc.y + pc.z));
+                    in = varying_interp(vary, pc);
+                    break;
+                }
+                case INTERP_NOPERSPECTIVE:
+                    in = varying_interp(vary, bar);
+                    break;
+                case INTERP_FLAT:
+                    in = vary[0];   // provoking vertex: first (OpenGL defaults to last)
+                    break;
+            }
+
             Vec3 rgb;
-            if (shader->fragment(shader, bar, &rgb)) continue;   // discarded by shader
+            if (shader->fragment(shader, ctx, in, &rgb)) continue;   // discarded by shader
 
             zbuffer_write(zb, x, y, z);                          // update depth
             fb_put(fb, x, y, fb_pack(rgb));

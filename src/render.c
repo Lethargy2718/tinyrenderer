@@ -108,15 +108,15 @@ void draw_model(const Model *model, Mat4 model_matrix, const Camera *cam, Shader
         }
 
         // Vertex
-        Vec4 clip[3];
+        VertexOut out[3];
         for (int i = 0; i < 3; i++)
-            clip[i] = shader->vertex(shader, &ctx, tri[i]);
+            out[i] = shader->vertex(shader, &ctx, tri[i]);
 
         // Skip triangles that reach behind (or too close to) the camera
-        if (clip[0].w < NEAR_W || clip[1].w < NEAR_W || clip[2].w < NEAR_W)
+        if (out[0].clip.w < NEAR_W || out[1].clip.w < NEAR_W || out[2].clip.w < NEAR_W)
             continue;
 
         // Rasterization + Fragment
-        rasterize(clip, shader, &cam->viewport, zb, fb);
+        rasterize(out, &ctx, shader, zb, fb);
     }
 }
